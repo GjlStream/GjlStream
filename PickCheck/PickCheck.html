@@ -1,0 +1,1249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; form-action 'none'; base-uri 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="摄影师的本地选片核对和原片交付工作台。">
+  <title>片单对对 PickCheck · 选片工作台</title>
+  <style>@charset "utf-8";
+
+:root {
+  color-scheme: light;
+  --paper: #f8f5ee;
+  --surface: #fffcf6;
+  --ink: #26211c;
+  --muted: #665c51;
+  --line: #d4cabb;
+  --line-dark: #9f9080;
+  --accent: #b43923;
+  --accent-hover: #942a17;
+  --tint: #f3e6d9;
+  --mono: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+  --text: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 0.9375rem/1.55 var(--text);
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button, summary { touch-action: manipulation; }
+button, summary, select { cursor: pointer; }
+button:disabled { cursor: default; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+h1, h2, p, dl, dd { margin: 0; }
+.frame { width: min(1120px, calc(100% - 80px)); margin-inline: auto; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.masthead {
+  min-height: 75px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--line-dark);
+}
+.brand {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 12px;
+  color: inherit;
+  text-decoration: none;
+  font-size: 1.12rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.brand small {
+  margin-inline-start: 7px;
+  font: 0.78rem var(--mono);
+  color: var(--muted);
+}
+.finder {
+  position: relative;
+  width: 32px;
+  height: 28px;
+  flex: none;
+  color: var(--accent);
+}
+.finder i { position: absolute; width: 9px; height: 8px; border: 2px solid; }
+.finder i:nth-child(1) { inset: 0 auto auto 0; border-right: 0; border-bottom: 0; }
+.finder i:nth-child(2) { inset: 0 0 auto auto; border-left: 0; border-bottom: 0; }
+.finder i:nth-child(3) { inset: auto auto 0 0; border-right: 0; border-top: 0; }
+.finder i:nth-child(4) { inset: auto 0 0 auto; border-left: 0; border-top: 0; }
+.finder::after {
+  content: "";
+  position: absolute;
+  inset: 8px 10px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 9px currentColor;
+}
+.local-label { color: var(--muted); font-size: 0.8125rem; text-align: right; }
+.local-label > span {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 7px;
+  border-radius: 50%;
+  background: #527045;
+  vertical-align: 2px;
+}
+.workspace-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px 20px;
+  padding-block: 28px 25px;
+}
+.workspace-title h1 {
+  font-size: 2.25rem;
+  line-height: 1.2;
+  letter-spacing: -0.055em;
+  font-weight: 700;
+}
+.workspace-title p { margin-top: 7px; color: var(--muted); }
+.example {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #b87a68;
+  background: transparent;
+  color: var(--accent);
+  border-radius: 2px;
+  font-weight: 680;
+  white-space: nowrap;
+}
+.example span { font: 1.15rem var(--mono); }
+.example:hover { background: var(--tint); }
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  border-block: 1px solid var(--line-dark);
+}
+.intake, .review { min-width: 0; padding-block: 21px 25px; }
+.intake { padding-inline-end: clamp(22px, 3vw, 42px); border-inline-end: 1px solid var(--line); }
+.review { padding-inline-start: clamp(22px, 3vw, 42px); }
+.section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 15px;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.section-title > span {
+  font: 0.8125rem var(--mono);
+  color: var(--accent);
+  letter-spacing: 0.035em;
+}
+
+.field + .field { margin-top: 17px; }
+.field label, .label, .inquiry-content label { display: block; font-weight: 650; }
+textarea, select, input[type="text"], input[type="number"] {
+  border: 1px solid var(--line-dark);
+  border-radius: 2px;
+  background: var(--surface);
+}
+textarea {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  padding: 10px 12px;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+textarea::placeholder, input::placeholder { color: #7c6e60; opacity: 1; }
+#sheet { min-height: 156px; font-family: var(--mono), var(--text); font-size: 1rem; line-height: 1.38; }
+.hint, .rules p, .sample-note { color: var(--muted); font-size: 0.8125rem; margin-top: 7px; }
+.files-field {
+  border-block: 1px dashed var(--line);
+  padding-block: 13px;
+}
+.file-actions, .input-actions, .delivery-actions, .inquiry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.file-actions { margin-top: 8px; }
+.input-actions { margin-top: 17px; }
+.button, .text-button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border: 1px solid var(--line-dark);
+  border-radius: 2px;
+  background: transparent;
+  font-size: 0.875rem;
+  font-weight: 670;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+.button:hover:not(:disabled), .text-button:hover { background: var(--tint); }
+.button:disabled { border-color: var(--line); color: var(--muted); background: transparent; }
+.button.primary { background: var(--accent); border-color: var(--accent); color: #fffaf2; min-width: 133px; }
+.button.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.button.ink:not(:disabled) { background: var(--ink); border-color: var(--ink); color: #fffaf2; }
+.button.ink:hover:not(:disabled) { background: #463b31; }
+.text-button { border-color: transparent; color: var(--muted); }
+.folder-icon {
+  position: relative;
+  width: 15px;
+  height: 10px;
+  border: 1px solid currentColor;
+  border-radius: 1px;
+}
+.folder-icon::before {
+  content: "";
+  position: absolute;
+  inset: -4px auto auto -1px;
+  width: 7px;
+  height: 3px;
+  border: 1px solid currentColor;
+  border-bottom: 0;
+  border-radius: 1px 1px 0 0;
+}
+.notice { margin-top: 9px; color: var(--accent); font-size: 0.875rem; overflow-wrap: anywhere; }
+.sample-note { border-inline-start: 2px solid var(--accent); padding-inline-start: 10px; margin-top: 14px; }
+.rules { margin-top: 12px; }
+.rules summary { min-height: 44px; align-content: center; color: var(--muted); font-size: 0.8125rem; }
+.rules p { margin-top: 3px; }
+
+.tally {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
+}
+.tally > div { display: flex; flex-direction: column; padding: 7px 9px 8px 13px; }
+.tally > div + div { border-inline-start: 1px solid var(--line); }
+.tally > div:first-child { padding-inline-start: 0; }
+.tally dt { color: var(--muted); font-size: 0.8125rem; }
+.tally dd {
+  order: -1;
+  font: 1.7rem/1.18 var(--mono);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.tally > div:nth-child(2) dd { color: var(--accent); }
+
+.empty-state {
+  min-height: 132px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 20px;
+  color: var(--muted);
+}
+.empty-state small { font-size: 0.8125rem; }
+.empty-finder {
+  flex: none;
+  width: 36px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--line-dark);
+  color: var(--accent);
+  font: 1.2rem var(--mono);
+}
+.result-list { padding: 0; margin: 0; list-style: none; }
+.result-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 5px 12px;
+  padding-block: 6px;
+}
+.result-list li + li { border-top: 1px solid var(--line); }
+.result-detail { min-width: 0; display: flex; align-items: baseline; gap: 4px 11px; flex-wrap: wrap; }
+.token { font: 700 0.9375rem/1.35 var(--mono), var(--text); overflow-wrap: anywhere; }
+.result-path { color: var(--muted); font: 0.8125rem/1.4 var(--mono), var(--text); overflow-wrap: anywhere; min-width: 0; }
+.row-state { color: var(--muted); font-size: 0.8125rem; white-space: nowrap; }
+.row-state[data-state="matched"] { color: #41613b; }
+.row-state[data-state="missing"], .row-state[data-state="ambiguous"] { color: var(--accent); }
+.result-list select {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 9px;
+  font: 0.875rem var(--mono), var(--text);
+  text-overflow: ellipsis;
+}
+.result-hint { grid-column: 1 / -1; color: var(--muted); font-size: 0.8125rem; }
+.result-list li:last-child { padding-bottom: 11px; }
+
+.delivery { border-top: 1px solid var(--line); padding-top: 14px; }
+.delivery .section-title { margin-bottom: 8px; }
+.pricing { display: grid; grid-template-columns: 1fr 1fr 1.1fr; gap: 11px; align-items: start; }
+.pricing > * { min-width: 0; font-size: 0.8125rem; color: var(--muted); }
+.number-control {
+  display: flex;
+  align-items: center;
+  margin-top: 4px;
+  border: 1px solid var(--line-dark);
+  background: var(--surface);
+  border-radius: 2px;
+}
+.number-control input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  padding: 5px 7px;
+  font: 0.9375rem var(--mono);
+  appearance: textfield;
+}
+.number-control input::-webkit-inner-spin-button { appearance: none; }
+.number-control > span { white-space: nowrap; padding-inline-end: 7px; }
+.price-total { border-inline-start: 1px solid var(--line); padding-inline-start: 12px; }
+.price-total strong {
+  display: block;
+  font: 700 1.375rem/1.3 var(--mono);
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.price-total small { display: block; font-size: 0.75rem; }
+.delivery-actions { margin-top: 12px; }
+
+.customization { margin-block: 8px 42px; border-bottom: 1px solid var(--line); }
+.customization summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 50px;
+  list-style: none;
+  font-weight: 700;
+}
+.customization summary::-webkit-details-marker { display: none; }
+.custom-price { color: var(--accent); white-space: nowrap; }
+.custom-link { color: var(--muted); font-weight: 500; font-size: 0.8125rem; white-space: nowrap; }
+.custom-link span { display: inline-block; margin-inline-start: 5px; font: 1.1rem var(--mono); vertical-align: -1px; }
+.customization details[open] .custom-link span { transform: rotate(45deg); }
+.inquiry-content { max-width: 620px; padding-block: 0 18px; }
+.inquiry-content > p { color: var(--muted); margin-block: 4px 12px; }
+.inquiry-content fieldset { min-inline-size: 0; padding: 0; border: 0; margin: 0; }
+.inquiry-contact { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.inquiry-contact input, .inquiry-contact select { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 7px 9px; }
+.inquiry-content .consent { display: flex; align-items: center; min-height: 44px; gap: 8px; font-weight: 500; }
+.consent input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); flex: none; }
+.inquiry-actions { margin-top: 9px; }
+.copy-fallback { font-size: 0.875rem; }
+
+@media (max-width: 760px) {
+  .frame { width: calc(100% - 32px); }
+  .masthead { min-height: 60px; }
+  .workspace-title { flex-wrap: wrap; padding-block: 20px 16px; }
+  .workspace-title h1 { font-size: 1.75rem; }
+  .workspace-title p { font-size: 0.875rem; }
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .intake, .review { padding-inline: 0; padding-block: 15px 18px; }
+  .intake { border-inline-end: 0; border-bottom: 1px solid var(--line-dark); }
+}
+@media (max-width: 400px) {
+  .brand small { display: none; }
+  .pricing { gap: 7px; }
+  .price-total { padding-inline-start: 6px; }
+  .delivery-actions .button { padding-inline: 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .button, .text-button { transition: none; }
+}
+</style>
+  
+  
+  
+</head>
+<body>
+  <header class="masthead frame">
+    <a class="brand" href="./" aria-label="片单对对工作台首页">
+      <span class="finder" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span>片单对对 <small>PickCheck</small></span>
+    </a>
+    <span class="local-label"><span aria-hidden="true"></span>本地核对 · 照片不上传</span>
+  </header>
+
+  <main class="frame">
+    <div class="workspace-title">
+      <div>
+        <h1>选片核对</h1>
+        <p>把客户选片对到原片，核算加修并整理交付。</p>
+      </div>
+      <button type="button" class="example" id="example"><span aria-hidden="true">▷</span> 试用合成示例</button>
+    </div>
+
+    <div class="workspace">
+      <section class="intake" aria-labelledby="input-title">
+        <h2 class="section-title" id="input-title"><span>01</span> 准备选片</h2>
+        <div class="field">
+          <label for="sheet">客户选片</label>
+          <textarea id="sheet" rows="6" spellcheck="false" aria-describedby="sheet-help" placeholder="0012&#10;0027&#10;IMG_0038.JPG"></textarea>
+          <p class="hint" id="sheet-help">粘贴编号或文件名，用换行或逗号分隔。</p>
+        </div>
+
+        <div class="field files-field">
+          <p class="label" id="files-label">本地原片</p>
+          <div class="file-actions" role="group" aria-labelledby="files-label">
+            <button type="button" class="button" id="choose-folder"><span class="folder-icon" aria-hidden="true"></span> 选择文件夹</button>
+            <button type="button" class="button" id="choose-files">多选文件</button>
+          </div>
+          <input type="file" id="folder" webkitdirectory multiple hidden>
+          <input type="file" id="files" multiple hidden>
+          <p class="hint" id="file-status" aria-live="polite">尚未选择原片</p>
+        </div>
+
+        <div class="input-actions">
+          <button type="button" class="button primary" id="match">核对选片 <span aria-hidden="true">→</span></button>
+          <button type="button" class="text-button" id="clear">清空</button>
+        </div>
+        <p class="notice" id="input-status" role="status" hidden></p>
+        <p class="sample-note" id="sample-note" hidden>合成示例 · 默认套餐含 3 张，加修每张 ¥20。为 0027 选定一张原片后，加修合计为 ¥20。</p>
+
+        <details class="rules">
+          <summary>支持的匹配规则</summary>
+          <p>纯编号比对文件名末尾的完整数字，忽略前导零。文件名比对去掉扩展名后的完整名称。确认在同一目录的同名 RAW 和 JPEG 自动选用 RAW。若仅多选文件，无法确认目录时请手动选择。同号的不同照片也需手动选择。</p>
+          <p>无规律改名的文件无法自动对应。文件、选片编号和报价均在你的浏览器内处理。</p>
+        </details>
+      </section>
+
+      <section class="review" aria-labelledby="review-title">
+        <h2 class="section-title" id="review-title"><span>02</span> 核对结果</h2>
+        <dl class="tally" aria-label="结果合计">
+          <div><dt>已匹配</dt><dd data-count="matched">—</dd></div>
+          <div><dt>待选择</dt><dd data-count="ambiguous">—</dd></div>
+          <div><dt>缺失</dt><dd data-count="missing">—</dd></div>
+          <div><dt>重复</dt><dd data-count="duplicate">—</dd></div>
+        </dl>
+        <p class="sr-only" id="result-status" role="status"></p>
+        <p class="empty-state" id="empty-state"><span class="empty-finder" aria-hidden="true">+</span><span>核对后在这里确认命中、撞号与缺失。<br><small>也可以先试试合成示例。</small></span></p>
+        <ul class="result-list" id="result-list" aria-label="选片逐行结果" hidden></ul>
+
+        <section class="delivery" aria-labelledby="delivery-title">
+          <h2 class="section-title" id="delivery-title"><span>03</span> 报价与交付</h2>
+          <div class="pricing">
+            <label for="included">套餐含片 <span class="number-control"><input type="number" id="included" min="0" step="1" max="9007199254740991" inputmode="numeric" placeholder="0"><span>张</span></span></label>
+            <label for="unit-price">加修单价 <span class="number-control"><input type="number" id="unit-price" min="0" step="0.01" inputmode="decimal" placeholder="0.00"><span>元 / 张</span></span></label>
+            <div class="price-total"><span>加修合计</span><strong id="quote-total">—</strong><small id="quote-extra">按已匹配张数计算</small></div>
+          </div>
+          <p class="hint" id="price-status" role="status" hidden></p>
+
+          <div class="delivery-actions">
+            <button type="button" class="button ink" id="copy-confirmation" disabled>复制客户确认单</button>
+            <button type="button" class="button" id="download-csv" disabled>导出 CSV</button>
+            <button type="button" class="button" id="download-zip" disabled>下载原片 ZIP</button>
+          </div>
+          <p class="hint" id="zip-note">核对后可导出已匹配项。确认单不含原片路径。</p>
+          <p class="notice" id="delivery-status" role="status" hidden></p>
+        </section>
+      </section>
+    </div>
+
+    <section class="customization" id="customization" aria-labelledby="custom-title">
+      <details>
+        <summary>
+          <span id="custom-title">工作室定制 <span class="custom-price">· ¥39 起</span></span>
+          <span class="custom-link">规则询价 <span aria-hidden="true">+</span></span>
+        </summary>
+        <div class="inquiry-content">
+          <p>仅针对一套文件命名匹配规则，先确认规则再报价。这里仅询价，无需付款。</p>
+          <form id="inquiry" aria-describedby="inquiry-privacy">
+            <fieldset id="inquiry-fields">
+              <legend class="sr-only">询价信息</legend>
+              <div class="inquiry-contact">
+                <label for="channel">联系渠道
+                  <select id="channel" required>
+                    <option value="">请选择</option>
+                    <option>小红书</option><option>抖音</option><option>X</option>
+                    <option>GitHub</option><option>百度贴吧</option><option>邮箱</option>
+                  </select>
+                </label>
+                <label for="handle">昵称 / 邮箱 <input id="handle" type="text" required autocomplete="off"></label>
+              </div>
+              <label for="request">规则说明
+                <textarea id="request" rows="3" required placeholder="例如：我的文件名是机位A-日期-流水号，想按末尾流水号核对。"></textarea>
+              </label>
+              <p class="hint" id="inquiry-privacy">请勿填写客户信息。联系渠道、昵称或邮箱与规则说明仅用于本次回访，可通过原联系渠道请求删除。</p>
+              <label class="consent" id="consent-label"><input id="consent" type="checkbox"> 我同意提交以上三项并接受本次询价回访</label>
+              <p class="hint" id="preview-note" hidden>当前预览仅支持复制询价文案，可回到你看到本工具的原帖私信。</p>
+              <div class="inquiry-actions">
+                <button type="submit" class="button ink" id="inquiry-submit" hidden>提交询价</button>
+                <button type="button" class="button" id="copy-inquiry">复制询价文案</button>
+              </div>
+            </fieldset>
+            <p class="notice" id="inquiry-status" role="status" hidden></p>
+          </form>
+        </div>
+      </details>
+    </section>
+    <noscript><p class="notice">此工作台需要启用 JavaScript 才能在浏览器里核对选片。</p></noscript>
+  </main>
+<script>(function (root) {
+  'use strict';
+
+  const rawExtensions = new Set([
+    '3fr', 'arw', 'cr2', 'cr3', 'crw', 'dcr', 'dng', 'erf', 'fff', 'iiq',
+    'kdc', 'mef', 'mos', 'mrw', 'nef', 'nrw', 'orf', 'pef', 'raf', 'raw',
+    'rw2', 'rwl', 'sr2', 'srf', 'srw', 'x3f',
+  ]);
+  const jpegExtensions = new Set(['jpg', 'jpeg', 'jpe']);
+  const otherExtensions = new Set([
+    'avif', 'bmp', 'gif', 'heic', 'heif', 'jxl', 'png', 'tif', 'tiff', 'webp',
+  ]);
+
+  function normalize(value) {
+    return value.toLowerCase().replace(/[０-９]/gu, (digit) =>
+      String(digit.charCodeAt(0) - 0xff10),
+    );
+  }
+
+  function photoExtension(name) {
+    const dot = name.lastIndexOf('.');
+    const extension = dot > 0 ? name.slice(dot + 1) : '';
+    return rawExtensions.has(extension) || jpegExtensions.has(extension) ||
+      otherExtensions.has(extension) ? extension : '';
+  }
+
+  function numberKey(digits) {
+    return digits.replace(/^0+(?=\d)/u, '');
+  }
+
+  function basenameOf(name, extension = photoExtension(name)) {
+    return extension ? name.slice(0, -(extension.length + 1)) : name;
+  }
+
+  function addToIndex(index, key, value) {
+    const entries = index.get(key);
+    if (entries) {
+      entries.push(value);
+    } else {
+      index.set(key, [value]);
+    }
+  }
+
+  function indexPhotos(files) {
+    const groups = new Map();
+    const filenames = new Set();
+    files.forEach((file, index) => {
+      const path = file.webkitRelativePath || file.name;
+      const separator = path.lastIndexOf('/');
+      const name = normalize(path.slice(separator + 1));
+      const extension = photoExtension(name);
+      if (!extension) return;
+
+      filenames.add(name);
+      const basename = basenameOf(name, extension);
+      const groupKey = file.webkitRelativePath && separator >= 0
+        ? `${path.slice(0, separator + 1)}\0${basename}`
+        : index;
+      addToIndex(groups, groupKey, { basename, extension, index });
+    });
+
+    const byName = new Map();
+    const byNumber = new Map();
+    for (const group of groups.values()) {
+      const raw = group.filter(({ extension }) => rawExtensions.has(extension));
+      const jpeg = group.filter(({ extension }) => jpegExtensions.has(extension));
+      const pairedJpeg = raw.length === 1 && jpeg.length === 1 ? jpeg[0].index : null;
+      for (const { basename, index } of group) {
+        if (index === pairedJpeg) continue;
+        addToIndex(byName, basename, index);
+        const tail = basename.match(/\d+$/u);
+        if (tail) addToIndex(byNumber, numberKey(tail[0]), index);
+      }
+    }
+
+    for (const index of [byName, byNumber]) {
+      for (const candidates of index.values()) {
+        candidates.sort((left, right) => left - right);
+      }
+    }
+    return { byName, byNumber, filenames };
+  }
+
+  function splitInput(text, byName, filenames) {
+    return text.split(/[\r\n]+/u).flatMap((line) => {
+      const filename = line.trim();
+      if (filenames.has(normalize(filename))) return [filename];
+
+      return line.split(/[,，、]+/u).flatMap((part) => {
+        const token = part.trim();
+        if (!token) return [];
+        const words = token.split(/\s+/u);
+        // A basename can itself contain spaces. Split only recognizable lists.
+        if (words.length === 1 || byName.has(basenameOf(normalize(token)))) return [token];
+        const isList = words.every((word) => {
+          const name = normalize(word);
+          return /^\d+$/u.test(name) || photoExtension(name) || byName.has(name);
+        });
+        return isList ? words : [token];
+      });
+    });
+  }
+
+  function match(text, files, choices = {}) {
+    if (!text.trim()) return [];
+    const { byName, byNumber, filenames } = indexPhotos(files);
+    const used = new Set();
+
+    return splitInput(text, byName, filenames).map((token, rowNumber) => {
+      const normalized = normalize(token);
+      const candidates = (/^\d+$/u.test(normalized)
+        ? byNumber.get(numberKey(normalized))
+        : byName.get(basenameOf(normalized))) || [];
+      if (candidates.length === 0) return { token, status: 'missing', index: null, candidates };
+
+      const choice = choices[rowNumber];
+      const index = candidates.length === 1 ? candidates[0] : choice;
+      if (candidates.length > 1 && (!Number.isInteger(choice) || !candidates.includes(choice))) {
+        return { token, status: 'ambiguous', index: null, candidates };
+      }
+      if (used.has(index)) return { token, status: 'duplicate', index: null, candidates };
+
+      used.add(index);
+      return { token, status: 'matched', index, candidates };
+    });
+  }
+
+  function quote(rows, included, unitPrice) {
+    const count = rows.filter(({ status }) => status === 'matched').length;
+    const includedCount = Number(included);
+    const price = Number(unitPrice);
+    const allowance = Number.isFinite(includedCount) ? Math.max(0, Math.floor(includedCount)) : 0;
+    const extra = Math.max(0, count - allowance);
+    const subtotal = Number.isFinite(price) && price > 0 ? extra * price : 0;
+    const total = Math.round((subtotal + subtotal * Number.EPSILON) * 100) / 100;
+    return { count, extra, total };
+  }
+
+  root.PickCore = { match, quote };
+})(typeof window === 'undefined' ? globalThis : window);
+</script>
+<script>(function (root) {
+  'use strict';
+
+  const chunkBytes = 1024 * 1024;
+  const maxBytes = 512 * chunkBytes;
+  const maxFiles = 10000;
+  const maxPathBytes = 4096;
+  const encoder = new TextEncoder();
+  const crcTable = new Uint32Array(256);
+
+  for (let index = 0; index < crcTable.length; index++) {
+    let value = index;
+    for (let bit = 0; bit < 8; bit++) {
+      value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
+    }
+    crcTable[index] = value;
+  }
+
+  function prepareEntries(files) {
+    if (!Array.isArray(files) || files.length === 0) {
+      throw new Error('没有可打包的原片。');
+    }
+    if (files.length > maxFiles) {
+      throw new Error('一次最多打包 10000 张原片。');
+    }
+
+    let totalBytes = 0;
+    const paths = new Set();
+    const entries = [];
+    for (const file of files) {
+      if (!(file instanceof Blob) || typeof file.name !== 'string') {
+        throw new Error('只允许打包本地原片文件。');
+      }
+      totalBytes += file.size;
+      if (totalBytes > maxBytes) {
+        throw new Error('原片合计超过 512 MiB。');
+      }
+
+      const path = file.webkitRelativePath || file.name;
+      const segments = path.split('/');
+      for (const segment of segments) {
+        const stem = segment.split('.')[0].trimEnd();
+        if (!segment || /[<>:"\\|?*\x00-\x1f\x7f\ud800-\udfff]|[. ]$/u.test(segment) ||
+            /^(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³])$/i.test(stem)) {
+          throw new Error(`原片路径不安全：${path}`);
+        }
+      }
+      const name = encoder.encode(path);
+      if (name.length > maxPathBytes) {
+        throw new Error(`原片路径超过 ${maxPathBytes} 字节。`);
+      }
+
+      // Compare using a portable key while writing the original UTF-8 path to the ZIP.
+      const key = path.toUpperCase().normalize('NFC');
+      if (paths.has(key)) {
+        throw new Error(`原片路径冲突：${path}`);
+      }
+      paths.add(key);
+      entries.push({ file, name, key, path });
+    }
+
+    for (const { key, path } of entries) {
+      for (let slash = key.indexOf('/'); slash !== -1; slash = key.indexOf('/', slash + 1)) {
+        if (paths.has(key.slice(0, slash))) {
+          throw new Error(`原片路径冲突：${path}`);
+        }
+      }
+    }
+    return entries;
+  }
+
+  async function crc32(file) {
+    let crc = 0xffffffff;
+    for (let offset = 0; offset < file.size; offset += chunkBytes) {
+      const bytes = new Uint8Array(await file.slice(offset, offset + chunkBytes).arrayBuffer());
+      for (const byte of bytes) {
+        crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+      }
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  function writeEntryFields(view, offset, nameLength, size, crc) {
+    view.setUint16(offset, 20, true); // ZIP version needed: 2.0
+    view.setUint16(offset + 2, 0x0800, true); // UTF-8 filename
+    view.setUint16(offset + 4, 0, true); // Store the original bytes.
+    view.setUint16(offset + 8, 0x0021, true); // DOS date: 1980-01-01
+    view.setUint32(offset + 10, crc, true);
+    view.setUint32(offset + 14, size, true);
+    view.setUint32(offset + 18, size, true);
+    view.setUint16(offset + 22, nameLength, true);
+  }
+
+  async function pack(files) {
+    const entries = prepareEntries(files);
+    const parts = [];
+    const directory = [];
+    let offset = 0;
+    let directorySize = 0;
+
+    for (const { file, name } of entries) {
+      const crc = await crc32(file);
+      const local = new Uint8Array(30 + name.length);
+      const localView = new DataView(local.buffer);
+      localView.setUint32(0, 0x04034b50, true);
+      writeEntryFields(localView, 4, name.length, file.size, crc);
+      local.set(name, 30);
+      // Keep the original File as a Blob part instead of accumulating file buffers.
+      parts.push(local, file);
+
+      const central = new Uint8Array(46 + name.length);
+      const centralView = new DataView(central.buffer);
+      centralView.setUint32(0, 0x02014b50, true);
+      centralView.setUint16(4, 20, true); // ZIP version made by: DOS, 2.0
+      writeEntryFields(centralView, 6, name.length, file.size, crc);
+      centralView.setUint32(42, offset, true);
+      central.set(name, 46);
+      directory.push(central);
+      directorySize += central.length;
+      offset += local.length + file.size;
+    }
+
+    const end = new Uint8Array(22);
+    const endView = new DataView(end.buffer);
+    endView.setUint32(0, 0x06054b50, true);
+    endView.setUint16(8, entries.length, true);
+    endView.setUint16(10, entries.length, true);
+    endView.setUint32(12, directorySize, true);
+    endView.setUint32(16, offset, true);
+    return new Blob([...parts, ...directory, end], { type: 'application/zip' });
+  }
+
+  root.PickZip = { maxBytes, pack };
+})(typeof window === 'undefined' ? globalThis : window);
+</script>
+<script>(() => {
+  'use strict';
+
+  const byId = id => document.getElementById(id);
+  const sheet = byId('sheet');
+  const folder = byId('folder');
+  const filePicker = byId('files');
+  const included = byId('included');
+  const unitPrice = byId('unit-price');
+  const priceFields = [included, unitPrice];
+  const workFields = [sheet, ...priceFields];
+  const sampleInputs = new Set();
+  const resultList = byId('result-list');
+  const confirmationButton = byId('copy-confirmation');
+  const csvButton = byId('download-csv');
+  const zipButton = byId('download-zip');
+  const zipFileLimit = 10_000;
+  const statuses = {
+    matched: '已匹配',
+    ambiguous: '待选择',
+    missing: '缺失',
+    duplicate: '重复',
+  };
+  const counters = [...document.querySelectorAll('[data-count]')];
+  const money = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const formatMoney = amount => '¥' + money.format(amount);
+  const pathOf = file => file.webkitRelativePath || file.name;
+
+  let files = [];
+  let sample = false;
+  let choices = {};
+  let result = null;
+  let packing = false;
+
+  function message(id, text = '') {
+    const target = byId(id);
+    target.textContent = text;
+    target.hidden = !text;
+  }
+
+  function showFiles() {
+    byId('file-status').textContent = files.length
+      ? '已选 ' + files.length + ' 个' + (sample ? '合成文件' : '本地文件')
+      : '尚未选择原片';
+    byId('sample-note').hidden = !sample;
+  }
+
+  function invalidateResults() {
+    const wasChecked = result !== null;
+    result = null;
+    choices = {};
+    message('input-status', wasChecked ? '选片或原片已更新，请重新核对。' : '');
+    message('delivery-status');
+    renderResults();
+  }
+
+  function assignFiles(event) {
+    const selected = Array.from(event.target.files);
+    if (!selected.length) return;
+    for (const field of sampleInputs) field.value = '';
+    sampleInputs.clear();
+    files = selected;
+    sample = false;
+    folder.value = '';
+    filePicker.value = '';
+    showFiles();
+    invalidateResults();
+  }
+
+  function priceQuote() {
+    const packageCount = Number(included.value);
+    const price = Number(unitPrice.value);
+    if (!priceFields.every(field => field.value !== '' && field.validity.valid)) return null;
+
+    const quote = window.PickCore?.quote(result?.rows ?? [], packageCount, price);
+    if (!quote || !Number.isFinite(quote.total)) return null;
+    return { ...quote, packageCount, price };
+  }
+
+  function renderDelivery() {
+    const quote = priceQuote();
+    const zipLimit = window.PickZip?.maxBytes;
+    const hasMatches = Boolean(result?.matched.length);
+    const tooLarge = result?.bytes > zipLimit;
+    const tooMany = result?.matched.length > zipFileLimit;
+    const canZip = hasMatches && !sample && Number.isFinite(zipLimit) && !tooLarge && !tooMany;
+
+    byId('quote-total').textContent = result && quote ? formatMoney(quote.total) : '—';
+    byId('quote-extra').textContent = result && quote ? '加修 ' + quote.extra + ' 张' : '按已匹配张数计算';
+    let priceStatus = '';
+    if (priceFields.some(field => !field.validity.valid)) {
+      priceStatus = '套餐含片请填非负整数，加修单价请填非负金额（最多两位小数）。';
+    } else if (hasMatches && !quote) {
+      priceStatus = priceFields.some(field => field.value === '')
+        ? '填齐套餐含片和加修单价后可复制确认单。两项均可填 0。'
+        : '加修合计超出可计算范围，请检查单价。';
+    }
+    message('price-status', priceStatus);
+    confirmationButton.disabled = !hasMatches || !quote;
+    csvButton.disabled = !hasMatches;
+    zipButton.disabled = !canZip || packing;
+    zipButton.textContent = packing ? '正在打包…' : '下载原片 ZIP';
+
+    const limit = Number.isFinite(zipLimit)
+      ? 'ZIP 最多 ' + zipFileLimit.toLocaleString('en-US') + ' 个文件，原片合计最多 ' + (zipLimit / (1024 * 1024)) + ' MiB。'
+      : '';
+    let note = '核对后可导出已匹配项。确认单不含原片路径。';
+    if (result && !hasMatches) note = '匹配到原片后可复制确认单或导出。';
+    if (hasMatches) note = 'CSV 含原片相对路径。确认单只含数量与报价。';
+    if (sample) note = '合成示例可试用清单和确认单，ZIP 仅用于你选择的本地原片。';
+    else if (tooLarge || tooMany) note = '已匹配原片超出 ZIP 上限，仍可导出 CSV。';
+    else if (hasMatches && !limit) note = 'ZIP 模块未加载，可继续导出 CSV。';
+    byId('zip-note').textContent = [note, limit].filter(Boolean).join(' ');
+  }
+
+  function resultRow(row, rowNumber) {
+    const item = document.createElement('li');
+    const detail = document.createElement('span');
+    detail.className = 'result-detail';
+    const token = document.createElement('span');
+    token.className = 'token';
+    token.textContent = row.token;
+    detail.append(token);
+
+    if (row.status === 'matched' && Number.isInteger(row.index)) {
+      const path = document.createElement('span');
+      path.className = 'result-path';
+      path.textContent = pathOf(files[row.index]);
+      detail.append(path);
+    }
+
+    const badge = document.createElement('span');
+    badge.className = 'row-state';
+    badge.dataset.state = row.status;
+    badge.textContent = statuses[row.status];
+    item.append(detail, badge);
+
+    // A resolved collision still has its original candidates and can be corrected.
+    if (row.candidates.length > 1) {
+      const select = document.createElement('select');
+      select.dataset.row = rowNumber;
+      select.setAttribute('aria-label', '第 ' + (rowNumber + 1) + ' 行 ' + row.token + ' 选择原片');
+      select.add(new Option('选择同号原片（' + row.candidates.length + ' 个候选）', ''));
+      const pathCounts = new Map();
+      for (const index of row.candidates) {
+        const path = pathOf(files[index]);
+        pathCounts.set(path, (pathCounts.get(path) ?? 0) + 1);
+      }
+      for (const index of row.candidates) {
+        const file = files[index];
+        const path = pathOf(file);
+        const label = pathCounts.get(path) > 1
+          ? '第 ' + (index + 1) + ' 个文件 · ' + file.size.toLocaleString('zh-CN') + ' B · '
+            + new Date(file.lastModified).toLocaleString('zh-CN', { hour12: false }) + ' · ' + path
+          : path;
+        select.add(new Option(label, String(index)));
+      }
+      select.value = choices[rowNumber] ?? '';
+      item.append(select);
+      if (pathCounts.size < row.candidates.length) {
+        const hint = document.createElement('small');
+        hint.className = 'result-hint';
+        hint.textContent = '候选包含同名文件。若无法区分，可重新选择文件夹查看相对路径。';
+        item.append(hint);
+      }
+    }
+    return item;
+  }
+
+  function renderResults(focusRow) {
+    const tally = { matched: 0, ambiguous: 0, missing: 0, duplicate: 0 };
+    const list = document.createDocumentFragment();
+    result?.rows.forEach((row, index) => {
+      tally[row.status] += 1;
+      list.append(resultRow(row, index));
+    });
+
+    for (const counter of counters) {
+      counter.textContent = result ? tally[counter.dataset.count] : '—';
+    }
+    byId('result-status').textContent = result
+      ? Object.keys(tally).map(key => statuses[key] + ' ' + tally[key] + ' 项').join('，')
+      : '';
+    resultList.hidden = !result;
+    byId('empty-state').hidden = Boolean(result);
+    resultList.replaceChildren(list);
+    if (focusRow !== undefined) {
+      resultList.querySelector('select[data-row="' + focusRow + '"]')?.focus({ preventScroll: true });
+    }
+    renderDelivery();
+  }
+
+  function match(focusRow) {
+    if (!window.PickCore) {
+      message('input-status', '匹配模块未加载，请刷新页面后重试。');
+      return;
+    }
+    if (!sheet.value.trim()) {
+      message('input-status', '请先粘贴客户选片编号或文件名。');
+      sheet.focus();
+      return;
+    }
+    if (!files.length) {
+      message('input-status', '请先选择本地文件夹或多选文件。');
+      byId('choose-folder').focus();
+      return;
+    }
+
+    const rows = window.PickCore.match(sheet.value, files, choices);
+    if (!rows.length) {
+      message('input-status', '未读到选片编号或文件名，请检查粘贴内容。');
+      sheet.focus();
+      return;
+    }
+    const matched = [];
+    const seen = new Set();
+    let bytes = 0;
+    for (const { token, status, index } of rows) {
+      if (status !== 'matched' || seen.has(index)) continue;
+      seen.add(index);
+      const file = files[index];
+      matched.push({ token, file });
+      bytes += file.size;
+    }
+    result = { rows, matched, bytes };
+    message('input-status');
+    message('delivery-status');
+    renderResults(focusRow);
+    if (focusRow === undefined && matchMedia('(max-width: 760px)').matches) {
+      byId('review-title').scrollIntoView({ block: 'start' });
+    }
+  }
+
+  function loadSample() {
+    const hasLocalWork = (!sample && files.length > 0)
+      || workFields.some(field => field.value !== '' && !sampleInputs.has(field));
+    if (hasLocalWork && !window.confirm('试用合成示例会覆盖当前片单、文件选择、核对结果和报价。确定切换到示例吗？')) return;
+
+    files = [
+      ['机位 A/IMG_0012.CR3', 'IMG_0012.CR3'],
+      ['机位 A/IMG_0012.JPG', 'IMG_0012.JPG'],
+      ['机位 A/IMG_0027.CR3', 'IMG_0027.CR3'],
+      ['机位 B/DSC_0027.NEF', 'DSC_0027.NEF'],
+      ['机位 A/IMG_0038.CR3', 'IMG_0038.CR3'],
+      ['机位 A/IMG_0041.JPG', 'IMG_0041.JPG'],
+    ].map(([path, name]) => {
+      const file = new File([], name);
+      Object.defineProperty(file, 'webkitRelativePath', { value: '合成示例/' + path });
+      return file;
+    });
+    sample = true;
+    choices = {};
+    sheet.value = ['0012', '0027', '0038', '0041', '0012', '0099'].join('\n');
+    included.value = '3';
+    unitPrice.value = '20';
+    for (const field of workFields) sampleInputs.add(field);
+    showFiles();
+    match();
+  }
+
+  function clear() {
+    files = [];
+    sample = false;
+    sampleInputs.clear();
+    sheet.value = '';
+    folder.value = '';
+    filePicker.value = '';
+    included.value = '';
+    unitPrice.value = '';
+    invalidateResults();
+    showFiles();
+    message('input-status', '选片工作台已清空。');
+    sheet.focus();
+  }
+
+  function download(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = name;
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function csvCell(value) {
+    const formula = /^[\s\u0000-\u001f\u007f]*[=+\-@＝＋－＠]|^[\t\r\n]/u.test(value);
+    return '"' + (formula ? "'" : '') + value.replaceAll('"', '""') + '"';
+  }
+
+  function downloadCsv() {
+    if (!result?.matched.length) return;
+    const lines = [
+      ['选片编号或文件名', '原片文件名', '原片相对路径'],
+      ...result.matched.map(({ token, file }) => [token, file.name, pathOf(file)]),
+    ].map(columns => columns.map(csvCell).join(','));
+    download(new Blob(['\uFEFF' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' }), '片单对对-已匹配清单.csv');
+    message('delivery-status', '已生成 ' + result.matched.length + ' 张原片的 CSV 清单。');
+  }
+
+  async function downloadZip() {
+    const current = result;
+    if (zipButton.disabled || !current?.matched.length) return;
+    packing = true;
+    renderDelivery();
+    message('delivery-status', '正在读取本地原片并打包…');
+    try {
+      const blob = await window.PickZip.pack(current.matched.map(({ file }) => file));
+      if (result !== current) return;
+      download(blob, '片单对对-已匹配原片.zip');
+      message('delivery-status', '已生成 ' + current.matched.length + ' 张原片的 ZIP。');
+    } catch (error) {
+      if (result !== current) return;
+      let detail = '';
+      if (error instanceof DOMException) {
+        // The browser read error has no filename. Probe one byte per file to locate the unavailable original.
+        for (const { file } of current.matched) {
+          if (result !== current) return;
+          try {
+            await file.slice(0, 1).arrayBuffer();
+          } catch {
+            detail = '无法读取「' + file.name + '」。';
+            break;
+          }
+        }
+      } else if (/^[\u4e00-\u9fff]/u.test(error?.message ?? '')) {
+        detail = error.message + ' ';
+      }
+      if (result === current) message('delivery-status', 'ZIP 打包失败。' + detail + '请重新选择原片后打包。仍可导出 CSV。');
+    } finally {
+      packing = false;
+      renderDelivery();
+    }
+  }
+
+  async function copyText(text, targetId, success, isCurrent = () => true) {
+    try {
+      await navigator.clipboard.writeText(text);
+      if (isCurrent()) message(targetId, success);
+    } catch {
+      if (!isCurrent()) return;
+      message(targetId, '未能访问剪贴板，请手动复制下方文字。');
+      const fallback = document.createElement('textarea');
+      fallback.className = 'copy-fallback';
+      fallback.rows = 5;
+      fallback.readOnly = true;
+      fallback.setAttribute('aria-label', '待手动复制的文字');
+      fallback.value = text;
+      byId(targetId).append(fallback);
+      fallback.focus();
+      fallback.select();
+    }
+  }
+
+  function copyConfirmation() {
+    const quote = priceQuote();
+    const current = result;
+    if (!current?.matched.length || !quote) return;
+    const prices = [included.value, unitPrice.value];
+    const lines = [
+      sample ? '选片确认单（合成示例）' : '选片确认单',
+      '已选照片：' + quote.count + ' 张',
+      '套餐含片：' + quote.packageCount + ' 张',
+      '加修：' + quote.extra + ' 张，每张 ' + formatMoney(quote.price),
+      '加修合计：' + formatMoney(quote.total),
+    ];
+    copyText(lines.join('\n'), 'delivery-status', '已复制客户确认单。', () =>
+      current === result && included.value === prices[0] && unitPrice.value === prices[1],
+    );
+  }
+
+  folder.addEventListener('change', assignFiles);
+  filePicker.addEventListener('change', assignFiles);
+  byId('choose-folder').addEventListener('click', () => folder.click());
+  byId('choose-files').addEventListener('click', () => filePicker.click());
+  sheet.addEventListener('input', () => {
+    sampleInputs.delete(sheet);
+    invalidateResults();
+  });
+  byId('example').addEventListener('click', loadSample);
+  byId('match').addEventListener('click', () => match());
+  byId('clear').addEventListener('click', clear);
+  resultList.addEventListener('change', event => {
+    const row = event.target.dataset.row;
+    if (row === undefined) return;
+    if (event.target.value === '') delete choices[row];
+    else choices[row] = Number(event.target.value);
+    match(row);
+  });
+  for (const field of priceFields) {
+    field.addEventListener('input', () => {
+      sampleInputs.delete(field);
+      message('delivery-status');
+      renderDelivery();
+    });
+  }
+  confirmationButton.addEventListener('click', copyConfirmation);
+  csvButton.addEventListener('click', downloadCsv);
+  zipButton.addEventListener('click', downloadZip);
+  renderDelivery();
+
+  const inquiry = byId('inquiry');
+  const inquiryFields = byId('inquiry-fields');
+  const channel = byId('channel');
+  const handle = byId('handle');
+  const request = byId('request');
+  const consent = byId('consent');
+  const submit = byId('inquiry-submit');
+  const allowedOrigin = location.origin === 'https://pickcheck.gstream.v6.army:6998'
+    || (['http:', 'https:'].includes(location.protocol) && location.port === '4206'
+      && ['localhost', '127.0.0.1'].includes(location.hostname));
+
+  submit.hidden = !allowedOrigin;
+  byId('consent-label').hidden = !allowedOrigin;
+  byId('preview-note').hidden = allowedOrigin;
+  inquiry.addEventListener('input', event => {
+    event.target.setCustomValidity('');
+    message('inquiry-status');
+  });
+
+  function inquiryValues() {
+    const data = {
+      channel: channel.value,
+      handle: handle.value.trim(),
+      request: request.value.trim(),
+    };
+    handle.setCustomValidity(data.handle && [...data.handle].length <= 80 ? '' : '请填写 1 至 80 个字符的昵称或邮箱。');
+    request.setCustomValidity(data.request && [...data.request].length <= 400 ? '' : '请填写 1 至 400 个字符的命名规则说明。');
+    return inquiry.reportValidity() ? data : null;
+  }
+
+  inquiry.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!allowedOrigin || inquiryFields.disabled) return;
+    const data = inquiryValues();
+    if (!data) return;
+    if (!consent.checked) {
+      message('inquiry-status', '请勾选同意本次询价回访，再提交。');
+      consent.focus();
+      return;
+    }
+    inquiryFields.disabled = true;
+    message('inquiry-status', '正在提交询价…');
+    try {
+      const response = await fetch('/api/inquiry', {
+        method: 'POST',
+        mode: 'same-origin',
+        credentials: 'omit',
+        redirect: 'error',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (response.status !== 201 || (await response.json())?.ok !== true) {
+        throw new Error('询价未获确认');
+      }
+      inquiry.reset();
+      message('inquiry-status', '已收到你的询价，将通过所选渠道联系你。');
+    } catch {
+      message('inquiry-status', '未能确认询价已提交。可以重试，或复制文案回到原帖私信。');
+    } finally {
+      inquiryFields.disabled = false;
+    }
+  });
+  byId('copy-inquiry').addEventListener('click', () => {
+    const data = inquiryValues();
+    if (!data) return;
+    copyText([
+      '片单对对 · 工作室规则询价',
+      '联系渠道：' + data.channel,
+      '昵称 / 邮箱：' + data.handle,
+      '规则说明：' + data.request,
+    ].join('\n'), 'inquiry-status', '已复制询价文案，可回到原帖私信。');
+  });
+})();
+</script>
+</body>
+</html>
