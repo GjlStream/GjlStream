@@ -1133,7 +1133,7 @@ textarea::placeholder, input::placeholder { color: #7c6e60; opacity: 1; }
       '已选照片：' + quote.count + ' 张',
       '套餐含片：' + quote.packageCount + ' 张',
       '加修：' + quote.extra + ' 张，每张 ' + formatMoney(quote.price),
-      '加修合计：' + formatMoney(quote.total),
+      '加修合计：' + formatMoney(quote.total) + '（客户待确认）',
     ];
     copyText(lines.join('\n'), 'delivery-status', '已复制客户确认单。', () =>
       current === result && included.value === prices[0] && unitPrice.value === prices[1],
